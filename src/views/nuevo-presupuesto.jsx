@@ -4,7 +4,7 @@ import { G, MONEDA, VENDEDOR, TEL, fmtARS, fmtM, hoy, diasHasta, nroPres, card }
 import { Pill } from '../components/Pill.jsx';
 
 // ─── NUEVO PRESUPUESTO ─────────────────────────────────────────────────────────
-export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta, onGuardar, onCancelar }) {
+export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta, theme, onGuardar, onCancelar }) {
   const [paso, setPaso] = useState(1);
   const [cliente, setCliente] = useState({ nombre:"", tipo:"", tel:"", dir:"" });
   const [clienteSel, setClienteSel] = useState(null);
