@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { CLIENTES_INIT } from "./data/data-clientes.jsx";
 import { PROVEEDORES_INIT } from "./data/data-proveedores.jsx";
 import { PRODUCTOS_INIT } from "./data/data-productos.jsx";
 import { PRESUPUESTOS_DEMO } from "./data/data-presupuestos.jsx";
-import { G, showToast as showToastUtil } from "./utils/globals.js";
+import { G, getTheme, getBadges, showToast as showToastUtil } from "./utils/globals.js";
 import { Dashboard } from "./views/dashboard.jsx";
 import { Listas } from "./views/lista-precios.jsx";
 import { ListaPresupuestos } from "./views/presupuestos.jsx";
@@ -16,6 +16,19 @@ export default function App() {
   const [productos, setProductos]     = useState(PRODUCTOS_INIT);
   const [presupuestos, setPresupuestos] = useState(PRESUPUESTOS_DEMO);
   const [toast, setToast] = useState(null);
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    // Check localStorage for saved preference
+    const saved = localStorage.getItem('darkMode');
+    return saved ? JSON.parse(saved) : false;
+  });
+
+  // Save preference to localStorage
+  useEffect(() => {
+    localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
+  }, [isDarkMode]);
+
+  const theme = getTheme(isDarkMode);
+  const badges = getBadges(isDarkMode);
 
   const showToast = (msg, tipo = "ok") => showToastUtil(setToast, msg, tipo);
 
@@ -26,7 +39,7 @@ export default function App() {
   };
 
   return (
-    <div style={{ fontFamily: G.sans, minHeight: "100vh", background: G.bg, color: G.text }}>
+    <div style={{ fontFamily: theme.sans, minHeight: "100vh", background: theme.bg, color: theme.text }}>
       <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
       <style>{`
         @media print {
@@ -35,12 +48,12 @@ export default function App() {
         }
         * { box-sizing: border-box; }
         input, button { font-family: inherit; }
-        .row-hover:hover { background: #f8f7f4 !important; }
+        .row-hover:hover { background: ${isDarkMode ? '#1a1a1a' : '#f8f7f4'} !important; }
         .card-hover:hover { box-shadow: 0 4px 16px rgba(0,0,0,.07); }
       `}</style>
 
       <div style={{ display: "flex", minHeight: "100vh" }}>
-        <Sidebar seccion={seccion} setSeccion={setSeccion} />
+        <Sidebar seccion={seccion} setSeccion={setSeccion} theme={theme} isDarkMode={isDarkMode} setIsDarkMode={setIsDarkMode} />
         
         <div style={{ flex: 1, marginLeft: 240 }}>
           {/* ── DASHBOARD ── */}
@@ -48,6 +61,7 @@ export default function App() {
             <Dashboard
               presupuestos={presupuestos}
               proveedores={proveedores}
+              theme={theme}
               onNuevo={() => setSeccion("nuevo")}
               onVerPres={() => setSeccion("presupuestos")}
             />
@@ -62,6 +76,7 @@ export default function App() {
               setProductos={setProductos}
               getProv={getProv}
               precioVenta={precioVenta}
+              theme={theme}
               showToast={showToast}
             />
           )}
@@ -72,6 +87,11 @@ export default function App() {
               presupuestos={presupuestos}
               setPresupuestos={setPresupuestos}
               onNuevo={() => setSeccion("nuevo")}
+              productos={productos}
+              getProv={getProv}
+              precioVenta={precioVenta}
+              theme={theme}
+              badges={badges}
             />
           )}
 
@@ -82,6 +102,7 @@ export default function App() {
               productos={productos}
               getProv={getProv}
               precioVenta={precioVenta}
+              theme={theme}
               onGuardar={(nuevo) => {
                 setPresupuestos(prev => [nuevo, ...prev]);
                 setSeccion("presupuestos");
