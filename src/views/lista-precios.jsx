@@ -2,8 +2,7 @@ import { useState, useMemo } from "react";
 import { G, MONEDA, fmtARS, fmtM, card } from '../utils/globals.js';
 import { Pill } from '../components/Pill.jsx';
 
-// ─── LISTAS DE PRECIOS ────────────────────────────────────────────────────────
-export function Listas({ proveedores, setProveedores, productos, setProductos, getProv, precioVenta, theme, showToast }) {
+export function Listas({ proveedores, setProveedores, productos, setProductos, getProv, precioVenta, theme, showToast, crearProveedor, editarProveedor, crearProducto }) {
   const [tab, setTab] = useState("proveedores");
   const [filtroP, setFiltroP] = useState(null);
   const [busqueda, setBusqueda] = useState("");
@@ -14,6 +13,17 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
   const [ajDir, setAjDir] = useState("subir");
   const [ajPorc, setAjPorc] = useState("");
   const [ajTarget, setAjTarget] = useState(null);
+
+  // Nuevo proveedor
+  const [showNuevoProv, setShowNuevoProv] = useState(false);
+  const [nuevoProv, setNuevoProv] = useState({ nombre:"", short:"", contacto:"", margen:"10", tipo:"margen", moneda:"ARS", vigencia:"", categoria:"", color:"#6366f1" });
+
+  // Editar proveedor
+  const [editProv, setEditProv] = useState(null); // proveedor completo o null
+
+  // Nuevo producto
+  const [showNuevoProd, setShowNuevoProd] = useState(false);
+  const [nuevoProd, setNuevoProd] = useState({ proveedorId:"", codigo:"", descripcion:"", medida:"", precioFabrica:"", unidad:"unidad" });
 
   const prodFiltrados = useMemo(() => {
     let base = filtroP ? productos.filter(p => p.proveedorId === filtroP) : productos;
@@ -50,6 +60,93 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
     setAjPorc("");
   };
 
+  const guardarNuevoProv = async () => {
+    if (!nuevoProv.nombre || !nuevoProv.short) return showToast("Completá nombre y abreviatura", "error");
+    try {
+      await crearProveedor({ ...nuevoProv, margen: parseFloat(nuevoProv.margen) || 0 });
+      showToast("Proveedor creado");
+      setShowNuevoProv(false);
+      setNuevoProv({ nombre:"", short:"", contacto:"", margen:"10", tipo:"margen", moneda:"ARS", vigencia:"", categoria:"", color:"#6366f1" });
+    } catch (err) { showToast("Error: " + err.message, "error"); }
+  };
+
+  const guardarEditProv = async () => {
+    if (!editProv || !editProv.nombre || !editProv.short) return showToast("Completá nombre y abreviatura", "error");
+    try {
+      await editarProveedor(editProv.id, { ...editProv, margen: parseFloat(editProv.margen) || 0 });
+      showToast("Proveedor actualizado");
+      setEditProv(null);
+    } catch (err) { showToast("Error: " + err.message, "error"); }
+  };
+
+  const guardarNuevoProd = async () => {
+    if (!nuevoProd.proveedorId || !nuevoProd.codigo || !nuevoProd.descripcion || !nuevoProd.precioFabrica) {
+      return showToast("Completá proveedor, código, descripción y precio", "error");
+    }
+    try {
+      await crearProducto({ ...nuevoProd, proveedorId: parseInt(nuevoProd.proveedorId), precioFabrica: parseFloat(nuevoProd.precioFabrica.toString().replace(",",".")) });
+      showToast("Producto creado");
+      setShowNuevoProd(false);
+      setNuevoProd({ proveedorId:"", codigo:"", descripcion:"", medida:"", precioFabrica:"", unidad:"unidad" });
+    } catch (err) { showToast("Error: " + err.message, "error"); }
+  };
+
+  const inputStyle = { width:"100%", fontSize:13, padding:"8px 12px", border:`1px solid ${theme.border}`, borderRadius:8, background:theme.white, color:theme.text };
+
+  // ── Form reutilizable de proveedor ──
+  const ProveedorForm = ({ data, setData, onGuardar, onCancelar, titulo }) => (
+    <div style={{ ...card(theme, { padding:20, marginBottom:16 }) }}>
+      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
+        <div style={{ fontWeight:500, fontSize:14 }}>{titulo}</div>
+        <button onClick={onCancelar} style={{ fontSize:12, color:theme.muted, background:"none", border:"none", cursor:"pointer" }}>✕ Cancelar</button>
+      </div>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Nombre *</label>
+          <input value={data.nombre} onChange={e => setData(p => ({...p, nombre:e.target.value}))} placeholder="Ej: Mallas SIMAS" style={inputStyle} />
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Abreviatura *</label>
+          <input value={data.short} onChange={e => setData(p => ({...p, short:e.target.value}))} placeholder="Ej: SIMAS" style={inputStyle} />
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Categoría</label>
+          <input value={data.categoria} onChange={e => setData(p => ({...p, categoria:e.target.value}))} placeholder="Ej: Mallas" style={inputStyle} />
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Contacto</label>
+          <input value={data.contacto} onChange={e => setData(p => ({...p, contacto:e.target.value}))} placeholder="Tel o email" style={inputStyle} />
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Margen %</label>
+          <input type="number" value={data.margen} onChange={e => setData(p => ({...p, margen:e.target.value}))} style={inputStyle} />
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Tipo</label>
+          <select value={data.tipo} onChange={e => setData(p => ({...p, tipo:e.target.value}))} style={inputStyle}>
+            <option value="margen">Margen</option>
+            <option value="comision">Comisión</option>
+          </select>
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Moneda</label>
+          <select value={data.moneda} onChange={e => setData(p => ({...p, moneda:e.target.value}))} style={inputStyle}>
+            <option value="ARS">ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+        <div>
+          <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Vigencia</label>
+          <input value={data.vigencia} onChange={e => setData(p => ({...p, vigencia:e.target.value}))} placeholder="Ej: Vigente" style={inputStyle} />
+        </div>
+      </div>
+      <button onClick={onGuardar} style={{
+        marginTop:14, padding:"10px 24px", fontSize:13, fontWeight:600,
+        background:theme.accent, color:"#fff", border:"none", borderRadius:8, cursor:"pointer",
+      }}>Guardar</button>
+    </div>
+  );
+
   return (
     <div style={{ padding:"28px 32px" }}>
       <div style={{ marginBottom:24 }}>
@@ -71,49 +168,76 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
 
       {/* TAB: PROVEEDORES */}
       {tab === "proveedores" && (
-        <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(270px,1fr))", gap:14 }}>
-          {proveedores.map((p) => {
-            const cant = productos.filter(x => x.proveedorId === p.id).length;
-            return (
-              <div key={p.id} className="card-hover" style={{ background: theme.white, border: `1px solid ${theme.border}`, borderRadius: 12, padding:"18px 20px", borderLeft:`4px solid ${p.color}`, transition:"box-shadow .15s", cursor:"pointer" }}
-                onClick={() => { setTab("productos"); setFiltroP(p.id); }}>
-                <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
-                  <div>
-                    <div style={{ fontWeight:600, fontSize:14, marginBottom:4 }}>{p.nombre}</div>
-                    <span style={{ fontSize:11, background:theme.bg, padding:"2px 8px", borderRadius:20, color:theme.muted }}>{p.categoria}</span>
+        <div>
+          <div style={{ marginBottom:14 }}>
+            <button onClick={() => { setShowNuevoProv(!showNuevoProv); setEditProv(null); }} style={{
+              padding:"8px 16px", fontSize:13, fontWeight:600, cursor:"pointer",
+              background: showNuevoProv ? theme.border : theme.text, color: showNuevoProv ? theme.text : "#fff",
+              border:"none", borderRadius:8,
+            }}>
+              {showNuevoProv ? "✕ Cancelar" : "+ Nuevo proveedor"}
+            </button>
+          </div>
+
+          {showNuevoProv && (
+            <ProveedorForm data={nuevoProv} setData={setNuevoProv} onGuardar={guardarNuevoProv}
+              onCancelar={() => setShowNuevoProv(false)} titulo="Nuevo proveedor" />
+          )}
+
+          {editProv && (
+            <ProveedorForm data={editProv} setData={setEditProv} onGuardar={guardarEditProv}
+              onCancelar={() => setEditProv(null)} titulo={`Editar: ${editProv.nombre}`} />
+          )}
+
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(270px,1fr))", gap:14 }}>
+            {proveedores.map((p) => {
+              const cant = productos.filter(x => x.proveedorId === p.id).length;
+              return (
+                <div key={p.id} className="card-hover" style={{ background: theme.white, border: `1px solid ${theme.border}`, borderRadius: 12, padding:"18px 20px", borderLeft:`4px solid ${p.color}`, transition:"box-shadow .15s" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:8 }}>
+                    <div style={{ cursor:"pointer", flex:1 }} onClick={() => { setTab("productos"); setFiltroP(p.id); }}>
+                      <div style={{ fontWeight:600, fontSize:14, marginBottom:4 }}>{p.nombre}</div>
+                      <span style={{ fontSize:11, background:theme.bg, padding:"2px 8px", borderRadius:20, color:theme.muted }}>{p.categoria}</span>
+                    </div>
+                    <div style={{ textAlign:"right", fontSize:11, color:theme.muted }}>
+                      <div>Vigencia</div>
+                      <div style={{ fontWeight:500, color:theme.text, marginTop:2 }}>{p.vigencia}</div>
+                    </div>
                   </div>
-                  <div style={{ textAlign:"right", fontSize:11, color:theme.muted }}>
-                    <div>Vigencia</div>
-                    <div style={{ fontWeight:500, color:theme.text, marginTop:2 }}>{p.vigencia}</div>
+                  {p.contacto && <div style={{ fontSize:11, color:theme.muted, marginBottom:10 }}>{p.contacto}</div>}
+                  <div style={{ display:"flex", justifyContent:"space-between", borderTop:`1px solid ${theme.border2}`, paddingTop:10, marginTop:6 }}>
+                    <div>
+                      <div style={{ fontSize:11, color:theme.muted }}>{p.tipo === "margen" ? "Margen" : "Comisión"}</div>
+                      {editMargen === p.id ? (
+                        <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:4 }} onClick={e => e.stopPropagation()}>
+                          <input autoFocus value={nuevoMargen} onChange={e => setNuevoMargen(e.target.value)} onKeyDown={e => e.key==="Enter"&&guardarMargen(p.id)}
+                            style={{ width:52, fontSize:13, padding:"3px 6px", border:`1px solid ${theme.accent}`, borderRadius:6, fontFamily:theme.mono }} placeholder={String(p.margen)} />
+                          <span style={{ fontSize:12 }}>%</span>
+                          <button onClick={() => guardarMargen(p.id)} style={{ fontSize:11, padding:"3px 8px", background:theme.accent, color:"#fff", border:"none", borderRadius:6, cursor:"pointer" }}>OK</button>
+                        </div>
+                      ) : (
+                        <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
+                          <span style={{ fontWeight:600, fontSize:17, fontFamily:theme.mono, color:p.color }}>{p.margen}%</span>
+                          <button onClick={e => { e.stopPropagation(); setEditMargen(p.id); setNuevoMargen(String(p.margen)); }} style={{ fontSize:10, color:theme.hint, background:"none", border:"none", cursor:"pointer" }}>editar</button>
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ textAlign:"right" }}>
+                      <div style={{ fontSize:11, color:theme.muted }}>Moneda</div>
+                      <div style={{ fontWeight:600, fontSize:13, fontFamily:theme.mono }}>{p.moneda}</div>
+                    </div>
+                  </div>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginTop:10 }}>
+                    <span style={{ fontSize:12, color:theme.accent, fontWeight:500, cursor:"pointer" }} onClick={() => { setTab("productos"); setFiltroP(p.id); }}>{cant} productos →</span>
+                    <button onClick={(e) => { e.stopPropagation(); setEditProv({...p, margen: String(p.margen)}); setShowNuevoProv(false); }} style={{
+                      fontSize:11, padding:"4px 10px", border:`1px solid ${theme.border}`, borderRadius:6,
+                      background:theme.white, color:theme.muted, cursor:"pointer",
+                    }}>✏️ Editar</button>
                   </div>
                 </div>
-                {p.contacto && <div style={{ fontSize:11, color:theme.muted, marginBottom:10 }}>{p.contacto}</div>}
-                <div style={{ display:"flex", justifyContent:"space-between", borderTop:`1px solid ${theme.border2}`, paddingTop:10, marginTop:6 }}>
-                  <div>
-                    <div style={{ fontSize:11, color:theme.muted }}>{p.tipo === "margen" ? "Margen" : "Comisión"}</div>
-                    {editMargen === p.id ? (
-                      <div style={{ display:"flex", gap:6, alignItems:"center", marginTop:4 }} onClick={e => e.stopPropagation()}>
-                        <input autoFocus value={nuevoMargen} onChange={e => setNuevoMargen(e.target.value)} onKeyDown={e => e.key==="Enter"&&guardarMargen(p.id)}
-                          style={{ width:52, fontSize:13, padding:"3px 6px", border:`1px solid ${theme.accent}`, borderRadius:6, fontFamily:theme.mono }} placeholder={String(p.margen)} />
-                        <span style={{ fontSize:12 }}>%</span>
-                        <button onClick={() => guardarMargen(p.id)} style={{ fontSize:11, padding:"3px 8px", background:theme.accent, color:"#fff", border:"none", borderRadius:6, cursor:"pointer" }}>OK</button>
-                      </div>
-                    ) : (
-                      <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:2 }}>
-                        <span style={{ fontWeight:600, fontSize:17, fontFamily:theme.mono, color:p.color }}>{p.margen}%</span>
-                        <button onClick={e => { e.stopPropagation(); setEditMargen(p.id); setNuevoMargen(String(p.margen)); }} style={{ fontSize:10, color:theme.hint, background:"none", border:"none", cursor:"pointer" }}>editar</button>
-                      </div>
-                    )}
-                  </div>
-                  <div style={{ textAlign:"right" }}>
-                    <div style={{ fontSize:11, color:theme.muted }}>Moneda</div>
-                    <div style={{ fontWeight:600, fontSize:13, fontFamily:theme.mono }}>{p.moneda}</div>
-                  </div>
-                </div>
-                <div style={{ marginTop:10, fontSize:12, color:theme.accent, fontWeight:500 }}>{cant} productos →</div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -125,8 +249,58 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
               <Pill active={!filtroP} onClick={() => setFiltroP(null)}>Todos</Pill>
               {proveedores.map(p => <Pill key={p.id} active={filtroP===p.id} color={p.color} onClick={() => setFiltroP(p.id)}>{p.short}</Pill>)}
             </div>
+            <button onClick={() => setShowNuevoProd(!showNuevoProd)} style={{
+              padding:"6px 14px", fontSize:12, fontWeight:600, cursor:"pointer",
+              background: showNuevoProd ? theme.border : theme.accent, color: showNuevoProd ? theme.text : "#fff",
+              border:"none", borderRadius:6,
+            }}>
+              {showNuevoProd ? "✕ Cancelar" : "+ Nuevo producto"}
+            </button>
             <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar..." style={{ marginLeft:"auto", fontSize:13, padding:"7px 12px", border:`1px solid ${theme.border}`, borderRadius:8, width:200, background: theme.white, color: theme.text }} />
           </div>
+
+          {showNuevoProd && (
+            <div style={{ ...card(theme, { padding:20, marginBottom:14 }) }}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
+                <div style={{ fontWeight:500, fontSize:14 }}>Nuevo producto</div>
+                <button onClick={() => setShowNuevoProd(false)} style={{ fontSize:12, color:theme.muted, background:"none", border:"none", cursor:"pointer" }}>✕ Cancelar</button>
+              </div>
+              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10 }}>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Proveedor *</label>
+                  <select value={nuevoProd.proveedorId} onChange={e => setNuevoProd(p => ({...p, proveedorId:e.target.value}))} style={inputStyle}>
+                    <option value="">Seleccionar...</option>
+                    {proveedores.map(p => <option key={p.id} value={p.id}>{p.short} – {p.nombre}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Código *</label>
+                  <input value={nuevoProd.codigo} onChange={e => setNuevoProd(p => ({...p, codigo:e.target.value}))} placeholder="Ej: SER1-100" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Descripción *</label>
+                  <input value={nuevoProd.descripcion} onChange={e => setNuevoProd(p => ({...p, descripcion:e.target.value}))} placeholder="Ej: Vigueta Serie 1" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Medida</label>
+                  <input value={nuevoProd.medida} onChange={e => setNuevoProd(p => ({...p, medida:e.target.value}))} placeholder="Ej: 1,00 mts" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Precio fábrica *</label>
+                  <input value={nuevoProd.precioFabrica} onChange={e => setNuevoProd(p => ({...p, precioFabrica:e.target.value}))} placeholder="Ej: 4750" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize:11, color:theme.muted, display:"block", marginBottom:4 }}>Unidad</label>
+                  <input value={nuevoProd.unidad} onChange={e => setNuevoProd(p => ({...p, unidad:e.target.value}))} placeholder="unidad / bolsa / m³" style={inputStyle} />
+                </div>
+              </div>
+              <button onClick={guardarNuevoProd} style={{
+                marginTop:14, padding:"10px 24px", fontSize:13, fontWeight:600,
+                background:theme.accent, color:"#fff", border:"none", borderRadius:8, cursor:"pointer",
+              }}>Guardar producto</button>
+            </div>
+          )}
+
           <div style={{ background: theme.white, border: `1px solid ${theme.border}`, borderRadius: 12, overflow: "hidden" }}>
             <table style={{ width:"100%", borderCollapse:"collapse", fontSize:13 }}>
               <thead>
@@ -139,6 +313,7 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
               <tbody>
                 {prodFiltrados.map((prod, i) => {
                   const p = getProv(prod.proveedorId);
+                  if (!p) return null;
                   const pv = precioVenta(prod);
                   return (
                     <tr key={prod.id} className="row-hover" style={{ borderBottom:`1px solid ${theme.border2}`, background: i%2===0?theme.white:theme.bg }}>
@@ -218,7 +393,7 @@ export function Listas({ proveedores, setProveedores, productos, setProductos, g
               width:"100%", padding:12, fontSize:14, fontWeight:600, borderRadius:8, border:"none", cursor: ajPorc?"pointer":"default",
               background: ajPorc ? theme.text : theme.border, color: ajPorc ? "#fff" : theme.hint,
             }}>
-              Aplicar {jPorc ? `${ajDir==="subir"?"+":"-"}${ajPorc}%` : ""} a {ajTarget ? proveedores.find(p=>p.id===ajTarget)?.short : "todas las listas"}
+              Aplicar {ajPorc ? `${ajDir==="subir"?"+":"-"}${ajPorc}%` : ""} a {ajTarget ? proveedores.find(p=>p.id===ajTarget)?.short : "todas las listas"}
             </button>
           </div>
 
