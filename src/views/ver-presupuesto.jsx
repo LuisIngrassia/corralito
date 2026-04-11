@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { G, MONEDA, VENDEDOR, TEL, fmtARS, fmtM, hoy, diasHasta, card } from '../utils/globals.js';
 import { Pill } from '../components/Pill.jsx';
-import { CLIENTES_INIT } from "../data/data-clientes.jsx";
 
 export function VerPresupuesto({ presupuesto, productos, getProv, precioVenta, onCerrar, onEditar, onEliminar, onImprimir, theme }) {
   const [mostrarDetalles, setMostrarDetalles] = useState(true);

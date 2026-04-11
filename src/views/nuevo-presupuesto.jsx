@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
-import { CLIENTES_INIT } from "../data/data-clientes.jsx";
+// CLIENTES_INIT ya no se importa — viene por props como "clientes"
 import { G, MONEDA, VENDEDOR, TEL, fmtARS, fmtM, hoy, diasHasta, nroPres, card } from '../utils/globals.js';
 import { Pill } from '../components/Pill.jsx';
 
 // ─── NUEVO PRESUPUESTO ─────────────────────────────────────────────────────────
-export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta, theme, onGuardar, onCancelar }) {
+export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta, theme, onGuardar, onCancelar, clientes }) {
   const [paso, setPaso] = useState(1);
   const [cliente, setCliente] = useState({ nombre:"", tipo:"", tel:"", dir:"" });
   const [clienteSel, setClienteSel] = useState(null);
@@ -59,8 +59,23 @@ export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta,
   const selCliente = (c) => { setClienteSel(c.id); setCliente({ nombre:c.nombre, tipo:c.tipo, tel:c.tel, dir:"" }); };
 
   const guardar = () => onGuardar({
-    id: Date.now(), nro, cliente: cliente.nombre,
-    fecha, estado: "borrador", totalARS, totalUSD: subtotalUSD,
+    nro,
+    cliente: cliente.nombre,
+    fecha,
+    estado: "borrador",
+    totalARS,
+    totalUSD: subtotalUSD,
+    validezDias: validez,
+    items: items.map(i => ({
+      prodId: i.prodId,
+      cantidad: i.cantidad,
+      precioCustom: i.precioCustom,
+    })),
+    flete: {
+      incluir: flete.incluir,
+      monto: fleteNum,
+      descripcion: flete.descripcion,
+    },
   });
 
   return (
@@ -96,7 +111,7 @@ export function NuevoPresupuesto({ proveedores, productos, getProv, precioVenta,
           <div style={{ marginBottom:20 }}>
             <div style={{ fontSize:11, color:G.muted, fontWeight:500, marginBottom:8, textTransform:"uppercase", letterSpacing:".05em" }}>Clientes frecuentes</div>
             <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-              {CLIENTES_INIT.map(c => (
+              {(clientes || []).map(c => (
                 <button key={c.id} onClick={() => selCliente(c)} style={{
                   padding:"8px 14px", borderRadius:8, cursor:"pointer", fontSize:13, fontWeight:500,
                   background: clienteSel===c.id ? G.accent : "#fff",
