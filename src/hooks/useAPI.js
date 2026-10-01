@@ -41,7 +41,6 @@ export function useAPI() {
     cargar();
   }, []);
 
-  // ── Proveedores ──
   const setProveedores = useCallback((updater) => {
     setProveedoresLocal((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
@@ -51,17 +50,13 @@ export function useAPI() {
   }, []);
 
   const crearProveedor = useCallback(async (datos) => {
-    const saved = await post("/proveedores", datos);
-    saved.margen = parseFloat(saved.margen);
-    setProveedoresLocal((prev) => [...prev, saved]);
-    return saved;
+    const saved = await post("/proveedores", datos); saved.margen = parseFloat(saved.margen);
+    setProveedoresLocal((prev) => [...prev, saved]); return saved;
   }, []);
 
   const editarProveedor = useCallback(async (id, datos) => {
-    const saved = await put(`/proveedores/${id}`, datos);
-    saved.margen = parseFloat(saved.margen);
-    setProveedoresLocal((prev) => prev.map(p => p.id === id ? saved : p));
-    return saved;
+    const saved = await put(`/proveedores/${id}`, datos); saved.margen = parseFloat(saved.margen);
+    setProveedoresLocal((prev) => prev.map(p => p.id === id ? saved : p)); return saved;
   }, []);
 
   const eliminarProveedor = useCallback(async (id) => {
@@ -70,7 +65,6 @@ export function useAPI() {
     setProductosLocal((prev) => prev.filter(p => p.proveedorId !== id));
   }, []);
 
-  // ── Productos ──
   const setProductos = useCallback((updater) => {
     setProductosLocal((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
@@ -83,7 +77,12 @@ export function useAPI() {
 
   const crearProducto = useCallback(async (datos) => {
     const saved = await post("/productos", datos);
-    setProductosLocal((prev) => [...prev, saved]);
+    setProductosLocal((prev) => [...prev, saved]); return saved;
+  }, []);
+
+  const editarProducto = useCallback(async (id, datos) => {
+    const saved = await put(`/productos/${id}`, datos);
+    setProductosLocal((prev) => prev.map(p => p.id === id ? saved : p));
     return saved;
   }, []);
 
@@ -92,12 +91,17 @@ export function useAPI() {
     setProductosLocal((prev) => prev.filter(p => p.id !== id));
   }, []);
 
+  const asignarGrupo = useCallback(async (id, grupo) => {
+    const saved = await patch(`/productos/${id}/grupo`, { grupo: grupo || null });
+    setProductosLocal((prev) => prev.map(p => p.id === id ? saved : p));
+    return saved;
+  }, []);
+
   const ajusteMasivo = useCallback(async (proveedorId, porcentaje, direccion) => {
     await post("/productos/ajuste-masivo", { proveedorId, porcentaje, direccion });
     const prod = await fetcher("/productos"); setProductosLocal(prod); return prod;
   }, []);
 
-  // ── Presupuestos ──
   const setPresupuestos = useCallback((updater) => {
     setPresupuestosLocal((prev) => {
       const next = typeof updater === "function" ? updater(prev) : updater;
@@ -115,7 +119,7 @@ export function useAPI() {
     setProveedores, setProductos, setPresupuestos,
     ajusteMasivo, guardarPresupuesto,
     crearProveedor, editarProveedor, eliminarProveedor,
-    crearProducto, eliminarProducto,
+    crearProducto, editarProducto, eliminarProducto, asignarGrupo,
     crearCliente,
     loading, error,
   };
